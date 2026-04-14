@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Contador de Palabras</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📝</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --surface: rgba(255,255,255,0.06);
+    --surface2: rgba(255,255,255,0.09);
+    --border: rgba(255,255,255,0.09);
+    --border2: rgba(255,255,255,0.18);
+    --text: rgba(255,255,255,0.92);
+    --text-muted: rgba(255,255,255,0.38);
+    --text-dim: rgba(255,255,255,0.2);
+    --radius: 16px;
+    --radius-sm: 9px;
+    --max-w: 560px;
+    --accent: #4a4a8a;
+  }
+
+  html {
+    min-height: 100%;
+    background: #111;
+    transition: background 0.5s;
+  }
+  body {
+    min-height: 100vh;
+    background: transparent;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: clamp(1.2rem, 4vw, 2.5rem) clamp(0.75rem, 3vw, 1.5rem) 4rem;
+    font-family: 'DM Sans', sans-serif;
+    color: var(--text);
+  }
+
+  .app {
+    width: 100%;
+    max-width: var(--max-w);
+    display: flex;
+    flex-direction: column;
+    gap: clamp(0.65rem, 2vw, 0.9rem);
+  }
+
+  /* ── HEADER ── */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 2px;
+  }
+  .header-title {
+    font-size: clamp(9px, 1.8vw, 11px);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    font-weight: 400;
+  }
+  .menu-btn {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    cursor: pointer;
+    padding: 5px;
+    background: none;
+    border: none;
+    outline: none;
+    opacity: 0.38;
+    transition: opacity 0.2s;
+    -webkit-tap-highlight-color: transparent;
+    position: relative;
+  }
+  .menu-btn:hover { opacity: 0.9; }
+  .menu-dot {
+    display: block;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--text);
+    transition: background 0.3s;
+  }
+  #color-input {
+    position: absolute;
+    width: 1px; height: 1px;
+    opacity: 0; pointer-events: none;
+    top: 0; right: 0;
+  }
+
+  /* ── TEXTAREA CARD ── */
+  .textarea-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    transition: border-color 0.2s;
+  }
+  .textarea-card:focus-within {
+    border-color: var(--border2);
+  }
+
+  #text-input {
+    width: 100%;
+    min-height: clamp(160px, 30vh, 260px);
+    padding: clamp(14px, 3.5vw, 20px);
+    background: none;
+    border: none;
+    outline: none;
+    resize: none;
+    font-family: 'DM Sans', sans-serif;
+    font-size: clamp(13px, 2.5vw, 15px);
+    line-height: 1.65;
+    color: var(--text);
+    caret-color: var(--text);
+  }
+  #text-input::placeholder { color: var(--text-dim); }
+
+  .textarea-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: clamp(8px, 2vw, 12px) clamp(14px, 3.5vw, 20px);
+    border-top: 1px solid var(--border);
+  }
+  .char-hint {
+    font-size: clamp(9px, 1.8vw, 11px);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    font-weight: 400;
+  }
+  .action-btns {
+    display: flex;
+    gap: 8px;
+  }
+  .icon-btn {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 6px 11px;
+    cursor: pointer;
+    color: var(--text-muted);
+    font-family: 'DM Sans', sans-serif;
+    font-size: clamp(9px, 1.8vw, 11px);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    transition: border-color 0.15s, color 0.15s, background 0.15s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .icon-btn:hover { border-color: var(--border2); color: var(--text); }
+  .icon-btn:active { transform: scale(0.95); }
+  .icon-btn svg { width: 13px; height: 13px; flex-shrink: 0; }
+  .icon-btn.copied { color: #6ee89a; border-color: rgba(110,232,154,0.3); }
+
+  /* ── STATS GRID ── */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: clamp(0.5rem, 1.5vw, 0.75rem);
+  }
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: clamp(14px, 3.5vw, 20px) clamp(14px, 3vw, 18px);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    transition: border-color 0.2s, transform 0.15s;
+  }
+  .stat-card:hover {
+    border-color: var(--border2);
+    transform: translateY(-1px);
+  }
+  .stat-label {
+    font-size: clamp(8px, 1.6vw, 10px);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    font-weight: 400;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .stat-value {
+    font-family: 'DM Mono', monospace;
+    font-size: clamp(1.4rem, 4vw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.03em;
+    line-height: 1;
+    transition: color 0.3s;
+  }
+
+  /* ── TOP WORDS ── */
+  .top-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .top-header {
+    padding: clamp(12px, 3vw, 16px) clamp(14px, 3.5vw, 20px);
+    border-bottom: 1px solid var(--border);
+    font-size: clamp(9px, 1.8vw, 11px);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    font-weight: 400;
+  }
+  .top-list {
+    list-style: none;
+  }
+  .top-item {
+    display: flex;
+    align-items: center;
+    gap: clamp(10px, 2.5vw, 16px);
+    padding: clamp(10px, 2.5vw, 13px) clamp(14px, 3.5vw, 20px);
+    border-bottom: 1px solid var(--border);
+    transition: background 0.15s;
+  }
+  .top-item:last-child { border-bottom: none; }
+  .top-item:hover { background: var(--surface2); }
+  .top-rank {
+    font-family: 'DM Mono', monospace;
+    font-size: clamp(9px, 1.8vw, 11px);
+    color: var(--text-dim);
+    width: 18px;
+    flex-shrink: 0;
+    font-weight: 300;
+  }
+  .top-bar-wrap {
+    flex: 1;
+    height: 3px;
+    background: var(--border);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .top-bar {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1), background 0.3s;
+  }
+  .top-word {
+    font-family: 'DM Mono', monospace;
+    font-size: clamp(11px, 2.2vw, 13px);
+    font-weight: 400;
+    letter-spacing: 0.04em;
+    min-width: 80px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .top-count {
+    font-family: 'DM Mono', monospace;
+    font-size: clamp(9px, 1.8vw, 11px);
+    color: var(--text-muted);
+    font-weight: 300;
+    flex-shrink: 0;
+  }
+  .top-empty {
+    padding: clamp(20px, 5vw, 28px) clamp(14px, 3.5vw, 20px);
+    font-size: clamp(11px, 2.2vw, 13px);
+    color: var(--text-dim);
+    text-align: center;
+    letter-spacing: 0.05em;
+  }
+
+  /* ── ANIMACIONES ── */
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .stat-card, .top-card, .textarea-card {
+    animation: fadeIn 0.35s ease both;
+  }
+  .stat-card:nth-child(1) { animation-delay: 0.05s; }
+  .stat-card:nth-child(2) { animation-delay: 0.1s; }
+  .stat-card:nth-child(3) { animation-delay: 0.15s; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- HEADER -->
+  <div class="header">
+    <span class="header-title">Contador de palabras</span>
+    <button class="menu-btn" id="menu-btn" onclick="document.getElementById('color-input').click()" title="Elegir color de fondo">
+      <span class="menu-dot" id="d1"></span>
+      <span class="menu-dot" id="d2"></span>
+      <span class="menu-dot" id="d3"></span>
+      <input type="color" id="color-input" value="#111111">
+    </button>
+  </div>
+
+  <!-- TEXTAREA -->
+  <div class="textarea-card">
+    <textarea
+      id="text-input"
+      placeholder="Escribe o pega tu texto aquí… (tildes, ñ y todo lo que necesites)"
+      spellcheck="true"
+      lang="es"
+      autocorrect="on"
+    ></textarea>
+    <div class="textarea-footer">
+      <span class="char-hint" id="char-hint">0 caracteres</span>
+      <div class="action-btns">
+        <button class="icon-btn" id="clear-btn" onclick="clearText()">
+          <svg fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 16 16">
+            <polyline points="2 4 14 4"/><path d="M5 4V2h6v2"/><path d="M6 7v6m4-6v6"/><rect x="3" y="4" width="10" height="10" rx="1"/>
+          </svg>
+          Limpiar
+        </button>
+        <button class="icon-btn" id="copy-btn" onclick="copyText()">
+          <svg id="copy-icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 16 16">
+            <rect x="5" y="5" width="9" height="9" rx="2"/><path d="M11 5V3a2 2 0 0 0-2-2H3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/>
+          </svg>
+          Copiar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- STATS -->
+  <div class="stats-grid">
+    <div class="stat-card">
+      <span class="stat-label">Palabras</span>
+      <span class="stat-value" id="stat-words">0</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Con espacios</span>
+      <span class="stat-value" id="stat-chars-spaces">0</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">Sin espacios</span>
+      <span class="stat-value" id="stat-chars-nospaces">0</span>
+    </div>
+  </div>
+
+  <!-- TOP PALABRAS -->
+  <div class="top-card">
+    <div class="top-header">5 palabras más repetidas</div>
+    <ul class="top-list" id="top-list">
+      <li class="top-empty">Empieza a escribir para ver las palabras más usadas</li>
+    </ul>
+  </div>
+
+</div>
+
+<script>
+/* ── COLOR / FONDO ── */
+function hexRgb(h) {
+  return { r: parseInt(h.slice(1,3),16), g: parseInt(h.slice(3,5),16), b: parseInt(h.slice(5,7),16) };
+}
+function lumOf(h) {
+  const {r,g,b} = hexRgb(h);
+  return 0.299*r + 0.587*g + 0.114*b;
+}
+function shiftColor(h, a, lighter) {
+  let {r,g,b} = hexRgb(h);
+  if (lighter) {
+    r = Math.min(255, Math.round(r+(255-r)*a));
+    g = Math.min(255, Math.round(g+(255-g)*a));
+    b = Math.min(255, Math.round(b+(255-b)*a));
+  } else {
+    r = Math.max(0, Math.round(r*(1-a)));
+    g = Math.max(0, Math.round(g*(1-a)));
+    b = Math.max(0, Math.round(b*(1-a)));
+  }
+  return '#' + [r,g,b].map(x => x.toString(16).padStart(2,'0')).join('');
+}
+
+let accentColor = '#4a4a8a';
+
+function applyColor(hex) {
+  const dark = lumOf(hex) < 140;
+  document.documentElement.style.background = hex;
+  document.getElementById('color-input').value = hex;
+
+  // Calcular acento derivado del color de fondo
+  accentColor = shiftColor(hex, 0.45, dark);
+
+  // Dots del menú
+  ['d1','d2','d3'].forEach(id => {
+    document.getElementById(id).style.background = accentColor;
+  });
+
+  // Actualizar barras del top con el nuevo color acento
+  document.querySelectorAll('.top-bar').forEach(bar => {
+    bar.style.background = accentColor;
+  });
+
+  // Actualizar valores de las stats con el acento
+  document.querySelectorAll('.stat-value').forEach(el => {
+    el.style.color = accentColor;
+  });
+}
+
+function getRandomDarkColor() {
+  const hue = Math.floor(Math.random() * 360);
+  const s = 0.2 + Math.random() * 0.4;
+  const l = 0.05 + Math.random() * 0.13;
+  const q = l < 0.5 ? l*(1+s) : l+s-l*s;
+  const p = 2*l-q;
+  const h2r = (p,q,t) => {
+    if (t<0) t+=1; if (t>1) t-=1;
+    if (t<1/6) return p+(q-p)*6*t;
+    if (t<0.5) return q;
+    if (t<2/3) return p+(q-p)*(2/3-t)*6;
+    return p;
+  };
+  const n = hue/360;
+  const [r,g,b] = [h2r(p,q,n+1/3), h2r(p,q,n), h2r(p,q,n-1/3)].map(x => Math.round(x*255));
+  return '#' + [r,g,b].map(x => x.toString(16).padStart(2,'0')).join('');
+}
+
+document.getElementById('color-input').addEventListener('input', e => applyColor(e.target.value));
+
+// Color aleatorio al cargar
+const initColor = getRandomDarkColor();
+applyColor(initColor);
+
+/* ── ANÁLISIS DE TEXTO ── */
+// Palabras ignoradas (stopwords) para el top-5 — opcionales, las dejamos todas por ahora
+// y mostramos sin filtro para que sea útil en cualquier contexto.
+
+function analyze() {
+  const raw = document.getElementById('text-input').value;
+  const charsWithSpaces = raw.length;
+  const charsNoSpaces = raw.replace(/\s/g, '').length;
+
+  // Palabras: secuencias de letras (incluye tildes, ñ, ü, etc.)
+  const wordMatches = raw.match(/[\p{L}\p{N}'-]+/gu) || [];
+  const wordCount = wordMatches.length;
+
+  // Stats
+  document.getElementById('stat-words').textContent = wordCount.toLocaleString('es-ES');
+  document.getElementById('stat-chars-spaces').textContent = charsWithSpaces.toLocaleString('es-ES');
+  document.getElementById('stat-chars-nospaces').textContent = charsNoSpaces.toLocaleString('es-ES');
+  document.getElementById('char-hint').textContent = charsWithSpaces === 1
+    ? '1 carácter'
+    : charsWithSpaces.toLocaleString('es-ES') + ' caracteres';
+
+  // Frecuencia de palabras (case-insensitive, sin signos)
+  const freq = {};
+  wordMatches.forEach(w => {
+    const key = w.toLowerCase();
+    freq[key] = (freq[key] || 0) + 1;
+  });
+
+  const sorted = Object.entries(freq)
+    .filter(([w]) => w.length > 1) // ignorar letras sueltas como "a", "y", "o"... opcional
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5);
+
+  renderTop(sorted);
+}
+
+function renderTop(items) {
+  const list = document.getElementById('top-list');
+  if (items.length === 0) {
+    list.innerHTML = '<li class="top-empty">Empieza a escribir para ver las palabras más usadas</li>';
+    return;
+  }
+  const max = items[0][1];
+  list.innerHTML = items.map(([word, count], i) => {
+    const pct = Math.round((count / max) * 100);
+    return `
+      <li class="top-item">
+        <span class="top-rank">${i+1}</span>
+        <div class="top-bar-wrap">
+          <div class="top-bar" style="width:${pct}%;background:${accentColor}"></div>
+        </div>
+        <span class="top-word">${escHtml(word)}</span>
+        <span class="top-count">${count}×</span>
+      </li>
+    `;
+  }).join('');
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+/* ── BOTONES ── */
+function clearText() {
+  document.getElementById('text-input').value = '';
+  analyze();
+  document.getElementById('text-input').focus();
+}
+
+let copyTimeout = null;
+function copyText() {
+  const text = document.getElementById('text-input').value;
+  if (!text) return;
+  navigator.clipboard.writeText(text).catch(() => {
+    // fallback
+    const ta = document.getElementById('text-input');
+    ta.select();
+    document.execCommand('copy');
+  });
+  const btn = document.getElementById('copy-btn');
+  const icon = document.getElementById('copy-icon');
+  btn.classList.add('copied');
+  icon.innerHTML = '<polyline points="2 8 6 12 14 4"/>';
+  if (copyTimeout) clearTimeout(copyTimeout);
+  copyTimeout = setTimeout(() => {
+    btn.classList.remove('copied');
+    icon.innerHTML = '<rect x="5" y="5" width="9" height="9" rx="2"/><path d="M11 5V3a2 2 0 0 0-2-2H3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/>';
+  }, 1800);
+}
+
+/* ── EVENT LISTENER ── */
+document.getElementById('text-input').addEventListener('input', analyze);
+
+// Inicializar
+analyze();
+</script>
+</body>
+</html>
